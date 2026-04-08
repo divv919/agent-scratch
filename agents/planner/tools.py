@@ -30,7 +30,8 @@ def edit_plan(task_name : str, desc : str, subtasks : list):
             }
     return plan
 
-
+def view_plan():
+    return plan
 
 PLANNER_TOOLS = {
     "create_plan": {"fn": create_plan, "desc": "create_plan(task_name : str, desc : str, subtasks : list) — Create a plan according to query."},
@@ -38,6 +39,7 @@ PLANNER_TOOLS = {
     "update_subtask_status": {"fn": update_subtask_status, "desc": 'update_subtask_status(id : str, toggle_active : bool) — Toggle a specific subtasks completion status.'},
     "toggle_plan_active": {"fn": toggle_plan_active, "desc": "toggle_plan_active() — Toggle a complete plans completion status."},
     "edit_plan": {"fn": edit_plan, "desc": "edit_plan(task_name : str, desc : str, subtasks : list) — Edit an existing plan."},
+    "view_plan" : {"fn" : view_plan, "desc" : "view_plan() - view the current plan"}
 }
 
    
@@ -52,7 +54,7 @@ PLANNER_TOOLS_DEFINITIONS : list[ChatCompletionToolParam] = [
                 "properties" : {
                     "task_name" : { "type" : "string"},
                     "desc" : { "type" : "string"},
-                    "subtasks" : { "type" : "list"}
+                    "subtasks" : { "type" : "array"}
                 },
                 "required": ["task_name", "desc", "subtasks"],
                 "additionalProperties": False,
@@ -87,7 +89,7 @@ PLANNER_TOOLS_DEFINITIONS : list[ChatCompletionToolParam] = [
                 "properties" : {
                     "task_name" : { "type" : "string"},
                     "desc" : { "type" : "string"},
-                    "subtasks" : { "type" : "list"}
+                    "subtasks" : { "type" : "array"}
                 },
                 "required": ["task_name", "desc", "subtasks"],
                 "additionalProperties": False,
@@ -100,6 +102,14 @@ PLANNER_TOOLS_DEFINITIONS : list[ChatCompletionToolParam] = [
         "function" : {
             "name" : "toggle_plan_active",
             "description" : "Toggle if a plan is active or not",            
+        }
+    },
+
+    {
+        "type" : "function",
+        "function" : {
+            "name" : "view_plan",
+            "description" : "View current plan",            
         }
     },
     

@@ -2,18 +2,19 @@ from config import MAX_ITERATIONS, client, MODEL
 import json
 from prompts.coding import CODING_PROMPT
 from .tools import CODING_TOOLS, CODING_TOOLS_DEFINITIONS
+from openai.types.chat import ChatCompletionMessageParam
 
 
-def run_agent(user_query, messages):
-    messages.append({"role": "user", "content": user_query})
+def run_agent(user_query):
     tool_desc = "\n".join(f"- {t['desc']}" for t in CODING_TOOLS.values())
-    system = CODING_PROMPT.format(tool_descriptions=tool_desc)
-    
+    formatted_prompt = CODING_PROMPT.format(tool_descriptions=tool_desc)
+    localMessages : list[ChatCompletionMessageParam]  = [{"role" : "system", "content" : formatted_prompt}]
+    localMessages.append({"role": "user", "content": user_query})
     for i in range(MAX_ITERATIONS):
         print("Thinking...")
         response = client.chat.completions.create(
             model=MODEL,
-            messages=messages,
+            messages=localMessages,
             tools=CODING_TOOLS_DEFINITIONS,
             tool_choice="auto",
             stream=True
@@ -49,10 +50,10 @@ def run_agent(user_query, messages):
             
         print()
           
-        msg  = { "content" : full_content, "tool_calls" : tool_calls.values()}
+        msg  = { "content" : full_content, "tool_calls" : list(tool_calls.values())}
         text = msg["content"]
         if msg["tool_calls"] and len(msg["tool_calls"]) > 0:
-            messages.append(
+            localMessages.append(
                 {
                     "role": "assistant",
                     "content": text or "",
@@ -62,19 +63,25 @@ def run_agent(user_query, messages):
 
             for tc in msg["tool_calls"]:
                 print("calling tool...")
-                if tc.type != "function":
-                    result = json.dumps({"error": f"Unsupported tool type: {tc.type}"})
-                    messages.append(
+                tc_type = tc.get("type")
+                tc_id = tc.get("id", "")
+                tc_function = tc.get("function") or {}
+                if not isinstance(tc_function, dict):
+                    tc_function = {}
+
+                if tc_type != "function":
+                    result = json.dumps({"error": f"Unsupported tool type: {tc_type}"})
+                    localMessages.append(
                         {
                             "role": "tool",
-                            "tool_call_id": tc.id,
+                            "tool_call_id": tc_id,
                             "content": result,
                         }
                     )
                     continue
 
-                fn_name = tc.function.name
-                raw_args = tc.function.arguments or "{}"
+                fn_name = tc_function.get("name", "")
+                raw_args = tc_function.get("arguments", "{}") or "{}"
                 print("function called", fn_name, "with args", raw_args)
                 try:
                     fn_args = json.loads(raw_args)
@@ -90,12 +97,13 @@ def run_agent(user_query, messages):
                         result = json.dumps({"error": f"Invalid arguments for {fn_name}: {str(e)}"})
                 else:
                     result = json.dumps({"error": f"Unknown tool: {fn_name}"})
-
+                if not isinstance(result, str):
+                    result = json.dumps(result)
                 print("tool call result" , result)
-                messages.append(
+                localMessages.append(
                     {
                         "role": "tool",
-                        "tool_call_id": tc.id,
+                        "tool_call_id": tc_id,
                         "content": result,
                     }
                 )
@@ -105,6 +113,6 @@ def run_agent(user_query, messages):
         if text:
             return {"answer": text}
 
-        messages.append({"role": "assistant", "content": "No content returned."})
+        localMessages.append({"role": "assistant", "content": "No content returned."})
 
     return {"answer": "Max iterations reached", "iterations": MAX_ITERATIONS}

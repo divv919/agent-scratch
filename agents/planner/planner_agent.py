@@ -1,8 +1,9 @@
 from prompts.planner import PLANNER_PROMPT
 from .tools import PLANNER_TOOLS,PLANNER_TOOLS_DEFINITIONS
-from config import client, MODEL
+from config import client, MODEL, plan
 from openai.types.chat import ChatCompletionMessageParam
 import json
+
 
 
 def run_planner(query : str):
@@ -18,6 +19,7 @@ def run_planner(query : str):
         )
         full_content = ""
         tool_calls = {}
+        print("planner response is :")
         for chunk in response:
             delta = chunk.choices[0].delta
             if delta.content:
@@ -45,7 +47,7 @@ def run_planner(query : str):
 
         print()
 
-        msg = {"content" : full_content, "tool_calls" : tool_calls.values()}
+        msg = {"content" : full_content, "tool_calls" : list(tool_calls.values())}
         text = msg["content"]
         if msg["tool_calls"] and len(msg["tool_calls"]) > 0:
             localMessages.append({
@@ -54,54 +56,62 @@ def run_planner(query : str):
                 "tool_calls" : msg["tool_calls"]
             })
         
-        for tc in msg["tool_calls"]:
-            print("calling tool...")
-            if tc.type != "function":
-                result = json.dumps({"error": f"Unsupported tool type: {tc.type}"})
+            for tc in msg["tool_calls"]:
+                tc_type = tc.get("type")
+                tc_id = tc.get("id", "")
+                tc_function = tc.get("function") or {}
+                if not isinstance(tc_function, dict):
+                    tc_function = {}
+
+                print("calling tool" , tc_function.get("name", ""))
+                if tc_type != "function":
+                    result = json.dumps({"error": f"Unsupported tool type: {tc_type}"})
+                    localMessages.append(
+                        {
+                            "role": "tool",
+                            "tool_call_id": tc_id,
+                            "content": result,
+                        }
+                    )
+                    continue
+
+                fn_name = tc_function.get("name", "")
+                raw_args = tc_function.get("arguments", "{}") or "{}"
+                print("function called", fn_name, "with args", raw_args)
+
+                try:
+                    fn_args = json.loads(raw_args)
+                    if not isinstance(fn_args, dict):
+                        fn_args={}
+                except json.JSONDecodeError:
+                    fn_args = {}
+
+                if fn_name in PLANNER_TOOLS:
+                    try:
+                        result = PLANNER_TOOLS[fn_name]["fn"](**fn_args)
+                    except TypeError as e:
+                        result = json.dumps({"error" : f"Invalid args for {fn_name} : {str(e)}"})
+                else:
+                    result = json.dumps({"error": f"Unknown tool: {fn_name}"})
+
+                if not isinstance(result, str):
+                    result = json.dumps(result, default=str)
+                
+                print("result of tool call", result)
+                
                 localMessages.append(
                     {
                         "role": "tool",
-                        "tool_call_id": tc.id,
+                        "tool_call_id": tc_id,
                         "content": result,
                     }
                 )
-                continue
 
-            fn_name = tc.function.name
-            raw_args = tc.function.arguments or "{}"
-            print("function called", fn_name, "with args", raw_args)
-
-            try:
-                fn_args = json.loads(raw_args)
-                if not isinstance(fn_args, dict):
-                    fn_args={}
-            except json.JSONDecodeError:
-                fn_args = {}
-
-            if fn_name in PLANNER_TOOLS:
-                try:
-                    result = PLANNER_TOOLS[fn_name]["fn"](**fn_args)
-                except TypeError as e:
-                    result = json.dumps({"error" : f"Invalid args for {fn_name} : {str(e)}"})
-            else:
-                result = json.dumps({"error": f"Unknown tool: {fn_name}"})
-            
-            print("result of tool call", result)
-            
-            localMessages.append(
-                {
-                    "role": "tool",
-                    "tool_call_id": tc.id,
-                    "content": result,
-                }
-            )
-
-        print("continuing")
-        continue
+            print("continuing")
+            continue
     
-    if text:
-        return {"answer"  :
-                }
+        if text:
+            return {"answer"  : text}
 
 
 

@@ -18,14 +18,14 @@ client = OpenAI(
 messages=[]
 
 plan={
-    "task_name" : "",
-    "active" : False,
-    "desc" : "",
-    "subtasks" : [{
-        "id" : "",
-        "name" : "",
-        "status" : "ACTIVE"
-    }]
+    # "task_name" : "",
+    # "active" : False,
+    # "desc" : "",
+    # "subtasks" : [{
+    #     "id" : "",
+    #     "name" : "",
+    #     "status" : "INACTIVE"
+    # }]
 }
 
 MAX_ITERATIONS = 10

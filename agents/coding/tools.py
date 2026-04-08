@@ -1,6 +1,6 @@
 import json, os , subprocess
 from openai.types.chat import ChatCompletionToolParam
-
+from config import plan
 
 def read_file(path : str):
     try:
@@ -52,6 +52,12 @@ def calculate_math(expression):
     except Exception as e:
         return json.dumps({"error": str(e)})
 
+def view_plan():
+    return plan
+
+def toggle_plan_active():
+    plan["active"] = not plan.get("active", False)
+    return json.dumps({"status": "success", "active": plan["active"]})
 
 CODING_TOOLS = {
     "read_file": {"fn": read_file, "desc": "read_file(path: str) — Read a file and return its contents."},
@@ -59,12 +65,29 @@ CODING_TOOLS = {
     "run_python": {"fn": run_python, "desc": "run_python(code: str) — Execute Python code. Returns stdout/stderr."},
     "list_files": {"fn": list_files, "desc": "list_files(path: str) — List files in a directory."},
     "calculate": {"fn": calculate_math, "desc": "calculate(expression: str) — Evaluate a math expression."},
+    "view_plan" : {"fn" : view_plan, "desc" : "view_plan() - view the current plan"},
+    "toggle_plan_active" : {"fn" : toggle_plan_active, "desc" : "toggle_plan_active() - toggle whether the current plan is marked active"}
+
 }
 
 
 # Coding Tool Definitions
 
 CODING_TOOLS_DEFINITIONS: list[ChatCompletionToolParam] = [
+        {
+        "type" : "function",
+        "function" : {
+            "name" : "view_plan",
+            "description" : "View current plan",            
+        }
+    },
+        {
+            "type" : "function",
+            "function" : {
+                "name" : "toggle_plan_active",
+                "description" : "Toggle whether the current plan is marked active",
+            }
+        },
     {
         "type": "function",
         "function": {
