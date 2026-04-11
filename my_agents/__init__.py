@@ -1,5 +1,0 @@
-
-
-MAX_ITERATIONS = 15
-
-
